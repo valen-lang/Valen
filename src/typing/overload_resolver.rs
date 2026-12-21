@@ -850,20 +850,10 @@ where
     ),
     ICompileErrorT<'s, 't>,
   > {
-    let deduped_banners: Vec<AttemptedCandidate<'s, 't>> = {
+    let banners: Vec<AttemptedCandidate<'s, 't>> = {
       let mut seen = HashSet::default();
       unfiltered_banners.iter().filter(|b| seen.insert(**b)).copied().collect()
     };
-    let mut param_types_to_banners: HashMap<Vec<KindT<'s, 't>>, Vec<AttemptedCandidate<'s, 't>>> =
-      HashMap::default();
-    for banner in &deduped_banners {
-      param_types_to_banners
-        .entry(banner.prototype.param_types().to_vec())
-        .or_default()
-        .push(*banner);
-    }
-    let banners: Vec<AttemptedCandidate<'s, 't>> =
-      param_types_to_banners.into_values().flat_map(|v| v).collect();
 
     let banner_index_to_score: Vec<Vec<bool>> = banners
       .iter()
