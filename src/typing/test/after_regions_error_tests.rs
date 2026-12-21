@@ -350,6 +350,73 @@ Multiple candidates for call:
 }
 
 #[test]
+fn ambiguous_call_lists_candidates_in_declaration_order() {
+  let parse_bump = Bump::new();
+  let scout_bump = Bump::new();
+  let typing_bump = Bump::new();
+  let parse_arena = ParseArena::new(&parse_bump);
+  let scout_arena = ScoutArena::new(&scout_bump);
+  let keywords = Keywords::new_for_scout(&scout_arena);
+  let parser_keywords = Keywords::new_for_parse(&parse_arena);
+  let code = r"
+struct MyStruct {}
+
+interface IA {}
+impl IA for MyStruct;
+interface IB {}
+impl IB for MyStruct;
+interface IC {}
+impl IC for MyStruct;
+interface ID {}
+impl ID for MyStruct;
+interface IE {}
+impl IE for MyStruct;
+interface IF {}
+impl IF for MyStruct;
+
+func bork(a IA) {}
+func bork(b IB) {}
+func bork(c IC) {}
+func bork(d ID) {}
+func bork(e IE) {}
+func bork(f IF) {}
+
+exported func main() {
+  bork(MyStruct());
+}
+";
+  let code_source = CodeSource::new(vec![new_test_code_map(&parse_arena, code)]);
+  let typing_interner = TypingInterner::new(&typing_bump);
+  let mut compile = compiler_test_compilation(
+    &typing_interner,
+    &scout_arena,
+    &keywords,
+    &parser_keywords,
+    &parse_arena,
+    &code_source,
+  );
+  let err = compile
+    .get_compiler_outputs()
+    .err()
+    .unwrap_or_else(|| panic!("Expected Err(CouldntNarrowDownCandidates), got Ok"));
+  assert_humanized_eq(
+    &humanize_compile_error(&mut compile, err),
+    r#"At test:0.vale:24:1:
+exported func main() {
+At test:0.vale:25:3:
+  bork(MyStruct());
+Multiple candidates for call:
+  bork(IA)
+  bork(IB)
+  bork(IC)
+  bork(ID)
+  bork(IE)
+  bork(IF)
+"#,
+  );
+}
+
+#[test]
 fn cant_make_non_shared_extend_a_shared() {
   let parse_bump = Bump::new();
   let scout_bump = Bump::new();
